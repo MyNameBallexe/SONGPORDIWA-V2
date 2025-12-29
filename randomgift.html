@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Random Pair Matcher</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+
+    <style>
+        body {
+            background-color: #0f0f13;
+            color: #e0e0e0;
+            font-family: 'Kanit', sans-serif;
+            min-height: 100vh;
+        }
+
+        .container-custom {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .card-custom {
+            background: #1e1e24;
+            border: 1px solid #333;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .header-title {
+            color: #0dcaf0;
+            text-shadow: 0 0 15px rgba(13, 202, 240, 0.4);
+            font-weight: bold;
+        }
+
+        .form-control {
+            background-color: #2b2b36;
+            border: 1px solid #444;
+            color: white;
+        }
+        .form-control:focus {
+            background-color: #353542;
+            color: white;
+            border-color: #0dcaf0;
+            box-shadow: 0 0 0 0.25rem rgba(13, 202, 240, 0.25);
+        }
+
+        .btn-add {
+            border-style: dashed;
+            border-width: 2px;
+            color: #aaa;
+        }
+        .btn-add:hover {
+            background-color: rgba(255,255,255,0.05);
+            color: white;
+        }
+
+        .log-box {
+            background: #000;
+            font-family: monospace;
+            padding: 15px;
+            border-radius: 8px;
+            height: 200px;
+            overflow-y: auto;
+            font-size: 0.9rem;
+            border: 1px solid #333;
+        }
+
+        .status-success { color: #00ff88; }
+        .status-error { color: #ff5555; }
+        .status-info { color: #0dcaf0; }
+        .status-warning { color: #ffc107; }
+
+        .spinner-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            visibility: hidden;
+            opacity: 0;
+            transition: all 0.3s;
+        }
+        .spinner-overlay.show {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        .result-card {
+            background: #2b2b36;
+            border-left: 5px solid #0dcaf0;
+            margin-bottom: 15px;
+            padding: 20px;
+            border-radius: 8px;
+            animation: slideIn 0.5s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .spoiler-btn {
+            background: #444;
+            color: #aaa;
+            border: none;
+            padding: 5px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.9rem;
+        }
+        .spoiler-btn:hover {
+            background: #555;
+            color: white;
+        }
+        .spoiler-btn.revealed {
+            background: transparent;
+            color: white;
+            cursor: default;
+            padding: 0;
+        }
+        
+        .lucky-char-badge {
+            background-color: #ffc107;
+            color: #000;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 10px;
+            margin-left: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loadingOverlay" class="spinner-overlay">
+        <div class="spinner-border text-info" style="width: 4rem; height: 4rem;" role="status"></div>
+        <h3 class="mt-4 text-white">กำลังทำงาน...</h3>
+    </div>
+
+    <div class="container container-custom">
+        <div class="text-center mb-5">
+            <h1 class="header-title display-4"><i class="fa-solid fa-shuffle"></i> Random Pair Matcher</h1>
+            <p class="text-secondary mt-2">จับคู่ของขวัญ Secret Santa + ตัวอักษรนำโชค</p>
+        </div>
+
+        <div class="card card-custom p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-end mb-4 flex-wrap gap-3">
+                <div class="flex-grow-1">
+                    <label class="form-label text-info fw-bold">🎁 รูปแบบตัวอักษรนำโชค</label>
+                    <select id="charType" class="form-select">
+                        <option value="TH">🇹🇭 อักษรไทย (หาง่าย)</option>
+                        <option value="EN">🇬🇧 อักษรอังกฤษ (A-Z)</option>
+                    </select>
+                </div>
+
+                <div class="text-end">
+                    <button class="btn btn-outline-warning btn-sm" onclick="addSampleData()">
+                        <i class="fa-solid fa-magic-wand-magic"></i> ใส่ข้อมูลตัวอย่าง
+                    </button>
+                    <button class="btn btn-outline-danger btn-sm" onclick="clearAll()">
+                        <i class="fa-solid fa-trash"></i> ล้างข้อมูล
+                    </button>
+                </div>
+            </div>
+
+            <hr class="border-secondary">
+
+            <div id="participants-list"></div>
+
+            <button class="btn btn-outline-secondary w-100 btn-add py-3 mt-3" onclick="addParticipantRow()">
+                <i class="fa-solid fa-plus-circle"></i> เพิ่มรายชื่อ
+            </button>
+        </div>
+
+        <button id="matchBtn" class="btn btn-primary btn-lg w-100 py-3 fw-bold shadow-lg mb-4" onclick="startMatchingProcess()">
+            <i class="fa-solid fa-paper-plane"></i> จับคู่และแสดงผล
+        </button>
+
+        <div id="result-section" class="d-none mb-5">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3 class="text-white"><i class="fa-solid fa-list-check"></i> ผลการจับคู่</h3>
+            </div>
+            <div class="alert alert-dark border-secondary text-secondary small mb-4">
+                <i class="fa-solid fa-eye-slash"></i> ผลลัพธ์ถูกซ่อนไว้ กดปุ่ม "คลิกเพื่อดู" เพื่อดูคู่และตัวอักษรของคุณ
+            </div>
+            <div id="result-list"></div>
+        </div>
+
+        <div id="console-area" class="d-none">
+            <h5 class="text-white mb-2"><i class="fa-solid fa-terminal"></i> สถานะการส่งอีเมล</h5>
+            <div id="log-display" class="log-box"></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        const EMAILJS_SERVICE_ID = ""; 
+        const EMAILJS_TEMPLATE_ID = "";
+        const EMAILJS_PUBLIC_KEY = "";
+
+        if(EMAILJS_PUBLIC_KEY) {
+            emailjs.init(EMAILJS_PUBLIC_KEY);
+        }
+
+        const charsTH = [
+            "ก", "ข", "ค", "ง", "จ", "ช", "ซ", 
+            "ด", "ต", "ถ", "ท", "ธ", "น", 
+            "บ", "ป", "ผ", "ฝ", "พ", "ฟ", "ภ", "ม", 
+            "ย", "ร", "ล", "ว", "ส", "ห", "อ"
+        ]; 
+        const charsEN = ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P", "R", "S", "T", "V", "W", "X", "Y", "Z"];
+
+        let participantCount = 0;
+
+        const listContainer = document.getElementById('participants-list');
+        const logDisplay = document.getElementById('log-display');
+        const consoleArea = document.getElementById('console-area');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const resultSection = document.getElementById('result-section');
+        const resultList = document.getElementById('result-list');
+
+        function addParticipantRow(name = '', email = '') {
+            participantCount++;
+            const rowId = `row-${Date.now()}-${participantCount}`;
+            
+            const html = `
+                <div class="row g-2 mb-3 participant-row" id="${rowId}">
+                    <div class="col-md-5">
+                        <div class="input-group">
+                            <span class="input-group-text bg-dark border-secondary text-secondary"><i class="fa-solid fa-user"></i></span>
+                            <input type="text" class="form-control" placeholder="ชื่อ (Name)" value="${name}" name="pName" required>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="input-group">
+                            <span class="input-group-text bg-dark border-secondary text-secondary"><i class="fa-solid fa-envelope"></i></span>
+                            <input type="email" class="form-control" placeholder="อีเมล (Email)" value="${email}" name="pEmail" required>
+                        </div>
+                    </div>
+                    <div class="col-md-1">
+                        <button class="btn btn-danger w-100" onclick="removeRow('${rowId}')"><i class="fa-solid fa-times"></i></button>
+                    </div>
+                </div>
+            `;
+            listContainer.insertAdjacentHTML('beforeend', html);
+        }
+
+        function removeRow(id) {
+            const row = document.getElementById(id);
+            if (row) row.remove();
+        }
+
+        function clearAll() {
+            if(confirm('ล้างข้อมูลทั้งหมด?')) {
+                listContainer.innerHTML = '';
+                participantCount = 0;
+                addParticipantRow();
+                resultSection.classList.add('d-none');
+            }
+        }
+
+        function addSampleData() {
+            listContainer.innerHTML = '';
+            addParticipantRow('สมชาย', 'somchai@example.com');
+            addParticipantRow('สมหญิง', 'somying@example.com');
+            addParticipantRow('John', 'john@example.com');
+        }
+
+        addParticipantRow();
+
+        function log(message, type = 'info') {
+            const time = new Date().toLocaleTimeString('th-TH');
+            const colorClass = 
+                type === 'success' ? 'status-success' : 
+                (type === 'error' ? 'status-error' : 
+                (type === 'warning' ? 'status-warning' : 'status-info'));
+            
+            logDisplay.innerHTML += `<div class="${colorClass}">[${time}] ${message}</div>`;
+            logDisplay.scrollTop = logDisplay.scrollHeight;
+        }
+
+        async function startMatchingProcess() {
+            const names = document.querySelectorAll('input[name="pName"]');
+            const emails = document.querySelectorAll('input[name="pEmail"]');
+            let participants = [];
+            
+            for (let i = 0; i < names.length; i++) {
+                const n = names[i].value.trim();
+                const e = emails[i].value.trim();
+                if (n) {
+                    participants.push({ name: n, email: e });
+                }
+            }
+
+            if (participants.length < 2) {
+                alert('⚠️ กรุณากรอกข้อมูลอย่างน้อย 2 คนเพื่อทำการจับคู่');
+                return;
+            }
+
+            consoleArea.classList.remove('d-none');
+            logDisplay.innerHTML = '';
+            loadingOverlay.classList.add('show');
+            
+            log(`🚀 เริ่มระบบจับคู่... ผู้เล่น: ${participants.length} คน`);
+
+            try {
+                const rawMatches = generateMatches(participants);
+                const charType = document.getElementById('charType').value;
+                const charPool = charType === 'TH' ? charsTH : charsEN;
+
+                const finalMatches = rawMatches.map(match => ({
+                    ...match,
+                    luckyChar: charPool[Math.floor(Math.random() * charPool.length)]
+                }));
+
+                renderResults(finalMatches);
+                resultSection.classList.remove('d-none');
+                
+                resultSection.scrollIntoView({ behavior: 'smooth' });
+
+                if(EMAILJS_PUBLIC_KEY && EMAILJS_SERVICE_ID && EMAILJS_TEMPLATE_ID) {
+                    for (let match of finalMatches) {
+                        if(match.giver.email) {
+                            log(`📨 กำลังส่งหา: ${match.giver.email}...`);
+                            await sendEmail(match.giver, match.receiver, match.luckyChar);
+                            await new Promise(r => setTimeout(r, 1000)); 
+                        }
+                    }
+                    log('✅ ส่งอีเมลครบแล้ว!', 'success');
+                    alert('🎉 จับคู่และส่งอีเมลเรียบร้อยแล้ว!');
+                } else {
+                    log('⚠️ ไม่พบ API Keys - แสดงผลหน้าจอเท่านั้น', 'warning');
+                    alert('แสดงผลบนหน้าจอเรียบร้อย! (ไม่ได้ส่งอีเมลเพราะไม่มี API Keys)');
+                }
+
+            } catch (error) {
+                log(`❌ เกิดข้อผิดพลาด: ${error.message || JSON.stringify(error)}`, 'error');
+            } finally {
+                loadingOverlay.classList.remove('show');
+            }
+        }
+
+        function generateMatches(participants) {
+            let pool = [...participants];
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+            let matches = [];
+            for (let i = 0; i < pool.length; i++) {
+                const giver = pool[i];
+                const receiver = (i === pool.length - 1) ? pool[0] : pool[i + 1];
+                matches.push({ giver, receiver });
+            }
+            return matches;
+        }
+
+        function renderResults(matches) {
+            resultList.innerHTML = '';
+            matches.forEach((match, index) => {
+                const html = `
+                    <div class="result-card">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0 text-info"><i class="fa-solid fa-user"></i> ${match.giver.name}</h5>
+                            <div class="text-end">
+                                <button class="spoiler-btn" onclick="reveal(this, '${match.receiver.name}', '${match.luckyChar}')">
+                                    <i class="fa-solid fa-eye-slash"></i> คลิกเพื่อดู
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                resultList.insertAdjacentHTML('beforeend', html);
+            });
+        }
+
+        function reveal(btn, name, char) {
+            btn.classList.remove('spoiler-btn');
+            btn.classList.add('spoiler-btn', 'revealed');
+            btn.removeAttribute('onclick');
+            btn.innerHTML = `
+                คู่ของคุณคือ <span class="text-success fs-5 ms-1 me-2">${name}</span> 
+                <span class="lucky-char-badge"><i class="fa-solid fa-star"></i> ${char}</span>
+            `;
+        }
+
+        async function sendEmail(giver, receiver, luckyChar) {
+            const params = {
+                to_email: giver.email,       
+                user_email: giver.email,
+                user_name: giver.name,
+                random_char: luckyChar,
+                buddy_name: receiver.name
+            };
+
+            return emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, params)
+                .then(res => {
+                    log(`✔️ ส่งสำเร็จ -> ${giver.email}`, 'success');
+                    return res;
+                });
+        }
+    </script>
+</body>
+</html>
